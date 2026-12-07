@@ -1371,173 +1371,232 @@
     // EVENT LISTENERS
     // ============================================================================
 
-    // Input Teks & Statistik
-    el.input.addEventListener("input", updateTextStats);
+    function initEventListeners() {
+      // Input Teks & Statistik
+      if (el.input) el.input.addEventListener("input", updateTextStats);
 
-    // Contoh Naskah
-    document.querySelectorAll(".sample-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-sample");
-        el.input.value = SAMPLE_TEXTS[key] || "";
-        if (key === "dokumenter") selectVoiceCharacter("darma");
-        if (key === "podcast") selectVoiceCharacter("frengky");
-        updateTextStats();
-        showToast("Contoh naskah berhasil dimuat ke editor.", "info");
-      });
-    });
-
-    // Tempel & Hapus Teks
-    el.btnPaste.addEventListener("click", async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          el.input.value = text;
+      // Contoh Naskah
+      document.querySelectorAll(".sample-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-sample");
+          if (el.input) el.input.value = SAMPLE_TEXTS[key] || "";
+          if (key === "dokumenter") selectVoiceCharacter("darma");
+          if (key === "podcast") selectVoiceCharacter("frengky");
           updateTextStats();
-          showToast("Teks berhasil ditempel dari papan klip.", "success");
-        }
-      } catch {
-        el.input.focus();
-        showToast("Gunakan Ctrl+V / Cmd+V untuk menempel teks di kotak editor.", "info");
+          showToast("Contoh naskah berhasil dimuat ke editor.", "info");
+        });
+      });
+
+      // Tempel & Hapus Teks
+      if (el.btnPaste) {
+        el.btnPaste.addEventListener("click", async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text && el.input) {
+              el.input.value = text;
+              updateTextStats();
+              showToast("Teks berhasil ditempel dari papan klip.", "success");
+            }
+          } catch {
+            if (el.input) el.input.focus();
+            showToast("Gunakan Ctrl+V / Cmd+V untuk menempel teks di kotak editor.", "info");
+          }
+        });
       }
-    });
 
-    el.btnClear.addEventListener("click", () => {
-      el.input.value = "";
-      updateTextStats();
-      el.input.focus();
-    });
+      if (el.btnClear) {
+        el.btnClear.addEventListener("click", () => {
+          if (el.input) {
+            el.input.value = "";
+            updateTextStats();
+            el.input.focus();
+          }
+        });
+      }
 
-    // Kartu Karakter Suara
-    el.cardDarma.addEventListener("click", (e) => {
-      if (!e.target.closest(".preview-voice-btn")) selectVoiceCharacter("darma");
-    });
-    el.cardFrengky.addEventListener("click", (e) => {
-      if (!e.target.closest(".preview-voice-btn")) selectVoiceCharacter("frengky");
-    });
+      // Kartu Karakter Suara
+      if (el.cardDarma) {
+        el.cardDarma.addEventListener("click", (e) => {
+          if (!e.target.closest(".preview-voice-btn")) selectVoiceCharacter("darma");
+        });
+      }
+      if (el.cardFrengky) {
+        el.cardFrengky.addEventListener("click", (e) => {
+          if (!e.target.closest(".preview-voice-btn")) selectVoiceCharacter("frengky");
+        });
+      }
 
-    // Tombol Uji Suara
-    el.previewDarma.addEventListener("click", (e) => {
-      e.stopPropagation();
-      previewCharacterVoice("darma", el.previewDarma);
-    });
-    el.previewFrengky.addEventListener("click", (e) => {
-      e.stopPropagation();
-      previewCharacterVoice("frengky", el.previewFrengky);
-    });
+      // Tombol Uji Suara
+      if (el.previewDarma) {
+        el.previewDarma.addEventListener("click", (e) => {
+          e.stopPropagation();
+          previewCharacterVoice("darma", el.previewDarma);
+        });
+      }
+      if (el.previewFrengky) {
+        el.previewFrengky.addEventListener("click", (e) => {
+          e.stopPropagation();
+          previewCharacterVoice("frengky", el.previewFrengky);
+        });
+      }
 
-    // Slider Kecepatan & Pitch (dengan debounce pemrosesan ulang)
-    let dspDebounceTimer = null;
-    function scheduleDspReprocess() {
-      clearTimeout(dspDebounceTimer);
-      dspDebounceTimer = setTimeout(() => {
-        if (state.rawPcmChunks.length > 0 && !state.isGenerating) {
-          reprocessAndLoadAudio();
-        }
-      }, 220);
+      // Slider Kecepatan & Pitch (dengan debounce pemrosesan ulang)
+      let dspDebounceTimer = null;
+      function scheduleDspReprocess() {
+        clearTimeout(dspDebounceTimer);
+        dspDebounceTimer = setTimeout(() => {
+          if (state.rawPcmChunks.length > 0 && !state.isGenerating) {
+            reprocessAndLoadAudio();
+          }
+        }, 220);
+      }
+
+      if (el.sliderSpeed) {
+        el.sliderSpeed.addEventListener("input", () => {
+          state.speed = parseFloat(el.sliderSpeed.value);
+          if (el.valSpeed) el.valSpeed.textContent = `${state.speed.toFixed(2)}x`;
+          updateTextStats();
+          scheduleDspReprocess();
+        });
+      }
+
+      if (el.sliderPitch) {
+        el.sliderPitch.addEventListener("input", () => {
+          state.pitchSemitones = parseFloat(el.sliderPitch.value);
+          const sign = state.pitchSemitones > 0 ? "+" : "";
+          const label = state.pitchSemitones === 0 ? "0 st (Normal)" : `${sign}${state.pitchSemitones} st`;
+          if (el.valPitch) el.valPitch.textContent = label;
+          scheduleDspReprocess();
+        });
+      }
+
+      if (el.resetSpeed) {
+        el.resetSpeed.addEventListener("click", () => {
+          if (el.sliderSpeed) {
+            el.sliderSpeed.value = "1.0";
+            el.sliderSpeed.dispatchEvent(new Event("input"));
+          }
+        });
+      }
+
+      if (el.resetPitch) {
+        el.resetPitch.addEventListener("click", () => {
+          if (el.sliderPitch) {
+            el.sliderPitch.value = "0";
+            el.sliderPitch.dispatchEvent(new Event("input"));
+          }
+        });
+      }
+
+      if (el.btnResetAcoustic) {
+        el.btnResetAcoustic.addEventListener("click", () => {
+          if (el.sliderSpeed && el.sliderPitch) {
+            el.sliderSpeed.value = "1.0";
+            el.sliderPitch.value = "0";
+            el.sliderSpeed.dispatchEvent(new Event("input"));
+            el.sliderPitch.dispatchEvent(new Event("input"));
+            showToast("Kecepatan & Pitch dikembalikan ke pengaturan standar.", "info");
+          }
+        });
+      }
+
+      // Tombol Generate & Export
+      if (el.btnGenerate) el.btnGenerate.addEventListener("click", handleGenerateAudio);
+      if (el.btnExportMp3) el.btnExportMp3.addEventListener("click", exportToMp3);
+
+      // Kontrol Pemutar Audio
+      if (el.btnPlayPause) {
+        el.btnPlayPause.addEventListener("click", () => {
+          if (state.audioElement.paused) {
+            playAudio();
+          } else {
+            pauseAudio();
+          }
+        });
+      }
+
+      if (el.btnStop) el.btnStop.addEventListener("click", stopAudio);
+
+      if (state.audioElement) {
+        state.audioElement.addEventListener("timeupdate", () => {
+          if (!state.audioElement.duration) return;
+          const pct = (state.audioElement.currentTime / state.audioElement.duration) * 100;
+          if (el.seekSlider) el.seekSlider.value = pct;
+          if (el.timeCurrent) el.timeCurrent.textContent = formatDuration(state.audioElement.currentTime);
+        });
+
+        state.audioElement.addEventListener("ended", () => {
+          if (el.iconPlayPause) el.iconPlayPause.setAttribute("data-lucide", "play");
+          if (el.btnPlayPause) lucide.createIcons({ nodes: [el.btnPlayPause] });
+          if (el.seekSlider) el.seekSlider.value = 0;
+          if (el.timeCurrent) el.timeCurrent.textContent = "00:00";
+          if (el.visualizerPlaceholder) el.visualizerPlaceholder.classList.remove("hidden");
+        });
+      }
+
+      if (el.seekSlider) {
+        el.seekSlider.addEventListener("input", () => {
+          if (!state.audioElement.duration) return;
+          const targetTime = (parseFloat(el.seekSlider.value) / 100) * state.audioElement.duration;
+          state.audioElement.currentTime = targetTime;
+          if (el.timeCurrent) el.timeCurrent.textContent = formatDuration(targetTime);
+        });
+      }
+
+      // Modal Pengaturan API Key
+      if (el.btnApiModal) {
+        el.btnApiModal.addEventListener("click", () => {
+          if (el.inputCustomApiKey) el.inputCustomApiKey.value = state.customApiKey;
+          if (el.apiModal) el.apiModal.classList.remove("hidden");
+        });
+      }
+
+      if (el.btnCloseModal) {
+        el.btnCloseModal.addEventListener("click", () => {
+          if (el.apiModal) el.apiModal.classList.add("hidden");
+        });
+      }
+
+      if (el.apiModal) {
+        el.apiModal.addEventListener("click", (e) => {
+          if (e.target === el.apiModal) el.apiModal.classList.add("hidden");
+        });
+      }
+
+      if (el.btnSaveApiKey) {
+        el.btnSaveApiKey.addEventListener("click", () => {
+          if (el.inputCustomApiKey) {
+            state.customApiKey = el.inputCustomApiKey.value.trim();
+            localStorage.setItem("suaranusantara_api_key", state.customApiKey);
+          }
+          if (el.apiModal) el.apiModal.classList.add("hidden");
+          showToast("Konfigurasi API Key berhasil disimpan.", "success");
+        });
+      }
+
+      if (el.btnClearApiKey) {
+        el.btnClearApiKey.addEventListener("click", () => {
+          state.customApiKey = "";
+          if (el.inputCustomApiKey) el.inputCustomApiKey.value = "";
+          localStorage.removeItem("suaranusantara_api_key");
+          if (el.apiModal) el.apiModal.classList.add("hidden");
+          showToast("Menggunakan koneksi API default.", "info");
+        });
+      }
     }
 
-    el.sliderSpeed.addEventListener("input", () => {
-      state.speed = parseFloat(el.sliderSpeed.value);
-      el.valSpeed.textContent = `${state.speed.toFixed(2)}x`;
+    // Inisialisasi Awal setelah DOM siap
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => {
+        initEventListeners();
+        updateTextStats();
+        selectVoiceCharacter("darma");
+      });
+    } else {
+      initEventListeners();
       updateTextStats();
-      scheduleDspReprocess();
-    });
-
-    el.sliderPitch.addEventListener("input", () => {
-      state.pitchSemitones = parseFloat(el.sliderPitch.value);
-      const sign = state.pitchSemitones > 0 ? "+" : "";
-      const label = state.pitchSemitones === 0 ? "0 st (Normal)" : `${sign}${state.pitchSemitones} st`;
-      el.valPitch.textContent = label;
-      scheduleDspReprocess();
-    });
-
-    el.resetSpeed.addEventListener("click", () => {
-      el.sliderSpeed.value = "1.0";
-      el.sliderSpeed.dispatchEvent(new Event("input"));
-    });
-
-    el.resetPitch.addEventListener("click", () => {
-      el.sliderPitch.value = "0";
-      el.sliderPitch.dispatchEvent(new Event("input"));
-    });
-
-    el.btnResetAcoustic.addEventListener("click", () => {
-      el.sliderSpeed.value = "1.0";
-      el.sliderPitch.value = "0";
-      el.sliderSpeed.dispatchEvent(new Event("input"));
-      el.sliderPitch.dispatchEvent(new Event("input"));
-      showToast("Kecepatan & Pitch dikembalikan ke pengaturan standar.", "info");
-    });
-
-    // Tombol Generate & Export
-    el.btnGenerate.addEventListener("click", handleGenerateAudio);
-    el.btnExportMp3.addEventListener("click", exportToMp3);
-
-    // Kontrol Pemutar Audio
-    el.btnPlayPause.addEventListener("click", () => {
-      if (state.audioElement.paused) {
-        playAudio();
-      } else {
-        pauseAudio();
-      }
-    });
-
-    el.btnStop.addEventListener("click", stopAudio);
-
-    el.audioElement.addEventListener("timeupdate", () => {
-      if (!state.audioElement.duration) return;
-      const pct = (state.audioElement.currentTime / state.audioElement.duration) * 100;
-      el.seekSlider.value = pct;
-      el.timeCurrent.textContent = formatDuration(state.audioElement.currentTime);
-    });
-
-    el.audioElement.addEventListener("ended", () => {
-      el.iconPlayPause.setAttribute("data-lucide", "play");
-      lucide.createIcons({ nodes: [el.btnPlayPause] });
-      el.seekSlider.value = 0;
-      el.timeCurrent.textContent = "00:00";
-      el.visualizerPlaceholder.classList.remove("hidden");
-    });
-
-    el.seekSlider.addEventListener("input", () => {
-      if (!state.audioElement.duration) return;
-      const targetTime = (parseFloat(el.seekSlider.value) / 100) * state.audioElement.duration;
-      state.audioElement.currentTime = targetTime;
-      el.timeCurrent.textContent = formatDuration(targetTime);
-    });
-
-    // Modal Pengaturan API Key
-    el.btnApiModal.addEventListener("click", () => {
-      el.inputCustomApiKey.value = state.customApiKey;
-      el.apiModal.classList.remove("hidden");
-    });
-
-    el.btnCloseModal.addEventListener("click", () => {
-      el.apiModal.classList.add("hidden");
-    });
-
-    el.apiModal.addEventListener("click", (e) => {
-      if (e.target === el.apiModal) el.apiModal.classList.add("hidden");
-    });
-
-    el.btnSaveApiKey.addEventListener("click", () => {
-      state.customApiKey = el.inputCustomApiKey.value.trim();
-      localStorage.setItem("suaranusantara_api_key", state.customApiKey);
-      el.apiModal.classList.add("hidden");
-      showToast("Konfigurasi API Key berhasil disimpan.", "success");
-    });
-
-    el.btnClearApiKey.addEventListener("click", () => {
-      state.customApiKey = "";
-      el.inputCustomApiKey.value = "";
-      localStorage.removeItem("suaranusantara_api_key");
-      el.apiModal.classList.add("hidden");
-      showToast("Menggunakan koneksi API default.", "info");
-    });
-
-    // Inisialisasi Awal
-    updateTextStats();
-    selectVoiceCharacter("darma");
+      selectVoiceCharacter("darma");
+    }
   </script>
 </body>
 </html>
